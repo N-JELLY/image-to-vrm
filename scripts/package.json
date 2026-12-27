@@ -1,0 +1,17 @@
+{
+  "name": "image-to-vrm-tools",
+  "private": true,
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@pixiv/three-vrm": "3.6.1",
+    "@pixiv/three-vrm-materials-mtoon": "3.6.1",
+    "@webxr-jp/avatar-optimizer": "0.9.1",
+    "esbuild": "0.28.2",
+    "meshoptimizer": "1.3.0",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "playwright-core": "1.66.0",
+    "pngjs": "7.0.0",
+    "three": "0.187.0"
+  }
+}
