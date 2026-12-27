@@ -8,7 +8,7 @@
 // A pose counts when more than 8 cm2 are seen inside and deeper than 10 mm. LOOK: any such pose. FAIL: more than 32 cm2 seen per pose on average over all of them: the hair goes through the body as a matter of course, the chains have to change, not single locks.
 // The sheet shows the worst poses from the side where the fault faces the viewer: in colour, and in clay with red dots on sunken outer hair (yellow: inner layer only).
 const fs=require('node:fs'),path=require('node:path');
-const {work,vrmOf,character,launch,bundle}=require('./lib.cjs');
+const {work,vrmOf,facts,launch,bundle}=require('./lib.cjs');
 async function run(b64,a64,m){
   const t00=performance.now(),buf=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer,L=new GLTFLoader();L.register(p=>new VRMLoaderPlugin(p));
   const g=await L.parseAsync(buf(b64),''),v=g.userData.vrm,h=v.humanoid,S=new T.Scene();S.background=new T.Color(0xe4e6e8);S.add(g.scene);g.scene.traverse(o=>o.frustumCulled=false);S.updateMatrixWorld(true);
@@ -94,7 +94,7 @@ function body(file){const b=fs.readFileSync(file),n=b.readUInt32LE(12),j=JSON.pa
 (async()=>{const a=process.argv.slice(2),o={fps:30,worst:6,rows:12,az:[45,90,135,180],el:8,clay:0};let vrm=null,out=null,json=null,force=false,eyeOut=path.join(work,'pierce-eye.png');for(let i=0;i<a.length;){const k=a[i];if(k==='--clay'){o.clay=1;a.splice(i,1)}else if(k==='--force'){force=true;a.splice(i,1)}else if(k.startsWith('--')){const z=a[i+1];a.splice(i,2);if(k==='--vrm')vrm=z;else if(k==='--out')out=z;else if(k==='--json')json=z;else if(k==='--eyeout')eyeOut=z;else if(k==='--only'||k==='--eye')o[k.slice(2)]=z.split(',');else if(k==='--az')o.az=z.split(',').map(Number);else o[k.slice(2)]=+z}else i++}
   let slug=a[0];if(!slug){console.error('usage: node pierce.cjs slug|file.vrm [--vrm file] [--out sheet.png]');process.exit(2)}const t0=Date.now(),bare=/\.vrm$/i.test(slug);if(bare){vrm=slug;slug=path.basename(slug,'.vrm')}const file=vrm||vrmOf(slug),B=body(file);out??=path.join(work,slug+'-pierce.png');
   if(!force&&!(B.hair<B.p.leftUpperArm[1]-.02)){console.log(`skip hair of ${path.basename(file,'.vrm')} against the body: ${B.hair===Infinity?'no material with Hair in its name':'it ends above the shoulders'}`);return}
-  let K=.001;if(!bare){const F=character(slug);K=F.cfg.height/F.H.top}const u=k=>B.p[k].map(x=>x/K),sh=u('leftUpperArm'),el=u('leftLowerArm'),wr=u('leftHand'),a1=Math.atan2(el[1]-sh[1],el[0]-sh[0]),tall=B.top/K;
+  let K=.001;if(!bare){const F=facts(slug);K=F.cfg.height/F.H.top}const u=k=>B.p[k].map(x=>x/K),sh=u('leftUpperArm'),el=u('leftLowerArm'),wr=u('leftHand'),a1=Math.atan2(el[1]-sh[1],el[0]-sh[0]),tall=B.top/K;
   // arms a little lower than in the T of the file, as an A
   o.arm=[a1-.75,Math.atan2(wr[1]-el[1],wr[0]-el[0])-a1];o.scale=K;o.sh=sh;o.cz=u('hips')[2];o.hipY=u('hips')[1];o.eyeY=u('leftEye')[1];o.chin=B.chin/K;o.span??=tall*.74;o.lift??=tall*.062;o.out=true;if(o.eye&&!o.only)o.only=o.eye;if(o.only?.[0]==='all')o.only=null;
   const b=await launch();try{const p=await b.newPage();await p.route(/^https?:/,r=>r.abort());p.on('pageerror',e=>console.error(e.message));p.on('console',m=>/^!/.test(m.text())&&console.log(m.text()));await p.addScriptTag({content:bundle('window.run='+run)});

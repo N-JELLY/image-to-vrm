@@ -21,5 +21,5 @@ function restcheck(buf,scale){
   if(Math.abs(num.floor)>4)bad.push(`soles ${num.floor.toFixed(1)} mm off the floor`);
   return {bad,num}}
 module.exports={restcheck};
-if(require.main===module){require('./lib.cjs');let c=0;for(const q of process.argv.slice(2)){let f=q,scale=0;if(!/\.vrm$/.test(q)){const L=require('./lib.cjs'),F=L.character(q);f=L.vrmOf(q);scale=F.cfg.height/F.H.top}const {bad,num}=restcheck(fs.readFileSync(f),scale),t=k=>num[k]===undefined||num[k]===null?'-':num[k].toFixed(1);if(bad.length)c=1;
+if(require.main===module){require('./lib.cjs');let c=0;for(const q of process.argv.slice(2)){let f=q,scale=0;if(!/\.vrm$/.test(q)){const L=require('./lib.cjs'),F=L.facts(q);f=L.vrmOf(q);scale=F.cfg.height/F.H.top}const {bad,num}=restcheck(fs.readFileSync(f),scale),t=k=>num[k]===undefined||num[k]===null?'-':num[k].toFixed(1);if(bad.length)c=1;
   console.log(bad.length?'FAIL':'ok  ',path.basename(f,'.vrm').padEnd(16),`legs ${t('thigh out')} ${t('shin out')} toe-out ${t('toe-out')} arms ${t('arm down')} ${t('forearm down')} fingers ${t('Index down')} deg | between shoes ${t('shoes')} trousers ${t('trousers')} floor ${t('floor')} mm`,bad.length?'\n     '+[...new Set(bad)].join('; '):'')}process.exitCode=c}

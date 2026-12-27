@@ -2,7 +2,7 @@
 // node viewer.cjs slug|file.vrm [out.html] [--motion a.vrma,b.vrma] [--motion-label 踊り,歩き] : one self-contained HTML page (no server, no network) to turn the avatar, try poses and expressions, with live spring bones -> work/<slug>-viewer.html
 // Given a slug, the drawings stand beside the model at the same scale and follow the camera: front, side or back, whichever is nearest.
 // --motion embeds VRM animations with play, pause, time slider and speed. Every page can also load .vrma files by button or drag and drop (body motion only; expression and gaze tracks in the file are ignored).
-const fs=require('node:fs'),path=require('node:path'),{work,charDir,vrmOf,bundle,character,launch}=require('./lib.cjs');
+const fs=require('node:fs'),path=require('node:path'),{work,charDir,vrmOf,bundle,facts,launch}=require('./lib.cjs');
 async function app(){
   const $=s=>document.querySelector(s),box=$('#v'),D=JSON.parse($('#info').textContent),dv=$('#d'),r=new T.WebGLRenderer({antialias:true,alpha:true});r.setPixelRatio(Math.min(2,devicePixelRatio||1));box.append(r.domElement);
   // wide pages: stage + controls stay within 766 px; narrow ones use the CSS height
@@ -64,7 +64,7 @@ async function app(){
 const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),motions=mfiles.map((m,i)=>{const b=fs.readFileSync(m);if(!b.includes('VRMC_vrm_animation'))throw Error(m+' is not a VRM animation');return {label:names[i]?.trim()||'踊り'+(i||''),data:b.toString('base64')}});if(new Set(motions.map(m=>m.label)).size<motions.length)throw Error('--motion-label: every motion needs its own name');
 const f=vrmOf(src),slug=path.basename(f,'.vrm').replace(/-full$/,''),out=path.resolve(out0||path.join(work,slug+'-viewer.html')),code=bundle('('+app+')()',"import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';",{minify:true}).replace(/<\/script/gi,'<\\/script');
 // drawings with their scale: metres per pixel, centre column, sole row
-const info={},isSlug=!/\.vrm$/i.test(src);if(isSlug){const F=character(src),mpp=F.cfg.height/F.H.top,S=F.sideFit,B=F.backFit,P={front:{file:'concept.png',mpp,cx:F.cx,foot:F.foot}};if(S)P.side={file:'side.png',mpp:mpp*S.k,cx:S.zero,foot:S.foot};if(B)P.back={file:'back.png',mpp:mpp*B.k,cx:B.cx,foot:B.foot};
+const info={},isSlug=!/\.vrm$/i.test(src);if(isSlug){const F=facts(src),mpp=F.cfg.height/F.H.top,S=F.sideFit,B=F.backFit,P={front:{file:'concept.png',mpp,cx:F.cx,foot:F.foot}};if(S)P.side={file:'side.png',mpp:mpp*S.k,cx:S.zero,foot:S.foot};if(B)P.back={file:'back.png',mpp:mpp*B.k,cx:B.cx,foot:B.foot};
   const at=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0]),[sh,el,wr]=['shoulder','elbow','wrist'].map(n=>F.j(n)),u=at(sh,el);Object.assign(info,{arm:[u,at(el,wr)-u],roll:-(F.handRoll||0)*Math.PI/180,pics:P});
   const b=await launch();try{const p=await b.newPage();for(const k in P){const q=await p.evaluate(async s=>{const i=new Image;i.src='data:image/png;base64,'+s;await i.decode();const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;const x=c.getContext('2d');x.drawImage(i,0,0);const d=x.getImageData(4,4,1,1).data;return [c.toDataURL('image/webp',.9),'rgb('+[...d].slice(0,3)+')']},fs.readFileSync(path.join(charDir(src),P[k].file)).toString('base64'));P[k].src=q[0];P[k].bg=q[1];if(k==='front')info.bg=q[1];delete P[k].file}}finally{await b.close()}}
 const g=(n,l)=>`<div role="group">${l.map(([k,t])=>`<button data-${n}${k===null?'':`="${k}"`}>${t}</button>`).join('')}</div>`;

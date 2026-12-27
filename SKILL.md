@@ -53,6 +53,8 @@ It writes body (turnaround, colour and clay), detail, pose, sit (sitting, walkin
 
 Several characters or checks at the same time are fine: at most 8 browsers run on the whole machine (`VRM_BROWSERS=n` changes it), the next one waits for its turn by itself ("waiting for a free browser" is no error).
 
+**Build first, then check.** Every build saves the numbers the check tools need (scale, joints, head) in `work/.facts/`; with them a picture takes 5-10 s, not 20-30. After an edit without a build the tools work the character out again by themselves: right, but slow, and the picture still shows the old `.vrm`. `NO_FACTS=1` switches it off. Notes like "strand … lies inside the hull" now come from the build only.
+
 **Put the drawing beside the model at the same place and scale**; this finds more than any other picture:
 ```
 node S/zoom.cjs --out work/x.png <slug> front:0,1260,480 side:0,1260,480 back:0,1260,480 side:80,1140,200
@@ -70,6 +72,8 @@ OpenCV lays drawing and model over each other: outline of the head by direction,
 **Every garment also in the other poses**: `--pose T`, `down`, `up`, `sit`, `step`. A shape that fits the drawn pose and falls apart in the T-pose or with lowered arms is not finished; arms down is how the avatar is seen most of the time.
 
 **Look from afar too** (`zoom.cjs … 130,5,0,<middle>,0,<2 x height>`, front and back): some faults show only when the figure is small.
+
+**One sheet, at most two looks per build.** `node S/onesheet.cjs <slug>` puts everything into ONE picture (`work/<slug>-one.png`): drawing beside model for figure and head, the head from nine more directions, clay, the face lines of `cvcheck`, eye in profile, smile and blink. It runs `cvcheck` when needed and prints its FAIL and LOOK lines as text. Open that sheet once. If places need a closer look, collect them ALL into one `zoom.cjs` call (up to 12 views, one file) and open that once. Then mend everything you saw, build, and only then look again. Never open check pictures one after the other, never the sheets of the single checks (`-cv.png`, `-cv-face.png`, hair, faces, eyes …) when their text says OK; a picture opened stays in the context and is paid for again on every later turn (measured: 400-700 pictures per character, half of all tool calls). Motion sheets (`weightcheck`, `sitcheck`) only on the final build: join them into one picture first (`onesheet.cjs --join out.png a.png b.png …`).
 
 **From every side, not only the drawn ones.** After each change to head or hair: `45,20 20,30 0,30 -35,20 70,0 -60,0 0,-25` in one zoom sheet, and `shapecheck.cjs`. Put a well made avatar the user may look at beside it from the same angles when something feels wrong and you cannot say what; look at its proportions, never copy its mesh.
 
@@ -128,5 +132,6 @@ Final run: `node S/full.cjs --thumb <slug>`, then `faces`, `facecheck`, `restche
 | `neutral.cjs in.vrm out.vrm` | gives a finished VRM of an older builder the neutral T-pose; skirts and coats keep their form |
 | `eyesidecheck.cjs slug` | does the eye look friendly from the side: white before the iris, iris whole, lean, at 90/75/60 deg; no browser |
 | `facecheck.cjs slug` | construction of face and eyes; finished face against the side and the front drawing and from above, in one run. FAIL = not shown to anybody |
+| `onesheet.cjs slug [--out f.png] [--vrm file] [--no-cv]` | everything to look at after a build in ONE picture, with the FAIL and LOOK lines of cvcheck as text; `--join out.png a.png b.png …` lays any pictures into one |
 | `cvcheck.cjs slug [--out f.png] [--vrm file]` | finished model measured against the drawings with OpenCV: labelled sheet, OK / LOOK / FAIL, row table for the hair hull and the whole figure |
 | `optcheck.cjs slug` | before / after avatar-optimizer |

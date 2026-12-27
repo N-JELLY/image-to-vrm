@@ -39,3 +39,4 @@ https://github.com/WebXR-JP/avatar-optimizer (0.9.1). The avatar is finished onl
 | part gone black | picture squeezed to a line: use a plain colour |
 The outline of the **face** is lost after the optimizer (meshes with expressions lose their outline pass). This is a limit of the tool, not a fault of the model: face, jaw and neck must read by colour and shade alone, so keep the shade under the chin.
 Small softening of painted shade is acceptable. A changed face, holes, or changed silhouette is not.
+- `optcheck` also compares the OUTLINE before and after and prints `outline after the optimizer: LOOK A head 90/0 9 mm lost`, with a red ring at the place on the lower half. Look at every ring: a lost curl of a thin ornament is harmless, a round hat crown that turned into a peak, or a strap that turned into a spike, is not. Mend: spread the rings of the crown evenly, so that no single ring holds the roundness, and give flat hidden faces up first.

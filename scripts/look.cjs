@@ -1,10 +1,10 @@
 'use strict';
 // node look.cjs slug [tag] : build, then every check picture at once -> work/<slug>-<tag>-*.png
-const {spawn}=require('node:child_process'),path=require('node:path'),{root,work,character}=require('./lib.cjs');
+const {spawn}=require('node:child_process'),path=require('node:path'),{root,work,facts}=require('./lib.cjs');
 const [slug,tag='now']=process.argv.slice(2);if(!slug){console.error('usage: node look.cjs slug [tag]');process.exit(2)}
 const run=(tool,...a)=>new Promise(ok=>{const p=spawn(process.execPath,[path.join(__dirname,tool),'--root',root,...a],{cwd:root}),o=[];p.stdout.on('data',d=>o.push(d));p.stderr.on('data',d=>o.push(d));p.on('close',c=>ok({c,o:Buffer.concat(o).toString().trim()}))});
 (async()=>{const b=await run('full.cjs','--no-review',slug);console.log(b.o);if(b.c)process.exit(1);
-const {H}=character(slug),h=H.top-H.chin,eye=H.chin+h*.33,out=n=>path.join(work,`${slug}-${tag}${n}.png`),v=(az,el,y,s)=>[az,el,0,Math.round(y),0,Math.round(s)].join(','),m=H.chin+h*.45,s=h*1.5;
+const {H}=facts(slug),h=H.top-H.chin,eye=H.chin+h*.33,out=n=>path.join(work,`${slug}-${tag}${n}.png`),v=(az,el,y,s)=>[az,el,0,Math.round(y),0,Math.round(s)].join(','),m=H.chin+h*.45,s=h*1.5;
 const holes=()=>run('zoom.cjs','--cols','6','--out',out('-holes'),slug,...[[0,0],[45,0],[90,0],[135,0],[180,0],[-45,0],[-90,0],[-135,0],[45,-25],[-45,-25],[0,40],[180,40]].map(([a,e])=>v(a,e,m,s)+',holes'),...[[0,0],[90,0],[180,0],[-90,0],[30,-20],[180,-20]].map(([a,e])=>v(a,e,H.top*.5,H.top*1.1)+',holes'));
 const R=await Promise.all([run('vis.cjs',out(''),slug),run('sitcheck.cjs',out(''),slug),
  run('zoom.cjs','--out',out('-head'),'--pose','A',slug,v(0,0,m,s),v(45,0,m,s),v(90,0,m,s),v(-45,0,m,s),v(0,50,H.top,s),v(180,0,m,s),v(135,0,m,s),v(35,-10,eye,h*.9),v(-140,0,m,s)),

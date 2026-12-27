@@ -2,7 +2,7 @@
 // Pictures for cvcheck.cjs: one PNG per view, all in one browser. shots(slug, views, outdir, {vrm,n})
 // view: {name, pair:'front|side|back', h,y,span} (also writes <name>-drawing and <name>-mask, the drawing's own silhouette) or {name, cam:[az,el,x,y,z,span]}
 //   mode: color | ids (hair green, skin of the face red, other skin orange, material A blue, B yellow, rest magenta; no lines) | normal; hide: 'regex of material names'; only: 'regex of mesh names'
-const fs=require('fs'),path=require('path'),{vrmOf,character,launch,bundle}=require('./lib.cjs'),{concept}=require('./fkit.cjs');
+const fs=require('fs'),path=require('path'),{vrmOf,facts,launch,bundle}=require('./lib.cjs'),{concept}=require('./fkit.cjs');
 async function page(b64,views,m){
   const N=m.n,r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(N,N);
   const L=new GLTFLoader();L.register(p=>new VRMLoaderPlugin(p));const g=await L.parseAsync(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer,''),v=g.userData.vrm,S=new T.Scene();S.add(g.scene);g.scene.traverse(o=>o.frustumCulled=false);
@@ -22,7 +22,7 @@ async function page(b64,views,m){
 // Where a drawing lies in author space, and its silhouette as a picture
 const fits=(slug,F)=>{const O={};for(const w of ['front','side','back']){const f=w==='front'?{file:F.C.file,W:F.C.W,H:F.C.H,bg:F.C.bg,k:F.C.k||1,cx:F.cx,foot:F.foot}:w==='side'?F.sideFit&&{...F.sideFit,cx:F.sideFit.zero}:F.backFit;if(f)O[w]=f}return O};
 const maskPng=f=>{const {PNG}=require(require('./lib.cjs').dependency('pngjs')),p=new PNG({width:f.W,height:f.H});for(let i=0;i<f.W*f.H;i++){p.data.fill(f.bg[i]?0:255,4*i,4*i+3);p.data[4*i+3]=255}return 'data:image/png;base64,'+PNG.sync.write(p).toString('base64')};
-async function shots(slug,V,od,{vrm,n=1000}={}){const F=character(slug),sh=F.j('shoulder'),el=F.j('elbow'),wr=F.j('wrist'),a1=Math.atan2(el[1]-sh[1],el[0]-sh[0]),a2=Math.atan2(wr[1]-el[1],wr[0]-el[0])-a1,fit=fits(slug,F),pics={},masks={},draw=[];
+async function shots(slug,V,od,{vrm,n=1000}={}){const F=facts(slug),sh=F.j('shoulder'),el=F.j('elbow'),wr=F.j('wrist'),a1=Math.atan2(el[1]-sh[1],el[0]-sh[0]),a2=Math.atan2(wr[1]-el[1],wr[0]-el[0])-a1,fit=fits(slug,F),pics={},masks={},draw=[];
   V=V.filter(v=>!v.pair||fit[v.pair]);for(const v of V)if(v.pair){const w=v.pair,f=fit[w];if(!pics[w]){pics[w]='data:image/png;base64,'+fs.readFileSync(f.file).toString('base64');masks[w]=maskPng(f)}if((v.mode||'color')==='color')draw.push({name:v.name,pair:w,x:f.cx+(w==='front'?v.h:-v.h)/f.k,yy:f.foot-v.y/f.k,k:f.k,span:v.span,y:v.y,foot:f.foot,map:w==='side'&&/close/.test(v.name)&&F.sideMap?.length>1?[...F.sideMap].sort((a,b)=>a[1]-b[1]):null});v.cam=w==='side'?[90,0,0,v.y,v.h,v.span]:[w==='back'?180:0,0,v.h,v.y,0,v.span]}
   const code=bundle('window.shots='+page),b=await launch();try{const p=await b.newPage();await p.route(/^https?:/,r=>r.abort());p.on('pageerror',e=>console.error(e.message));await p.addScriptTag({content:code});const o=await p.evaluate(z=>window.shots(...z),[fs.readFileSync(vrm||vrmOf(slug)).toString('base64'),V,{n,draw,pics,masks,scale:F.cfg.height/F.H.top,arm:[a1,a2],roll:-(F.handRoll||0)*Math.PI/180,drawn:require('./rest.cjs').drawn(F)}]);fs.mkdirSync(od,{recursive:true});for(const [k,q] of Object.entries(o))fs.writeFileSync(path.join(od,k+'.png'),Buffer.from(q,'base64'));return Object.keys(o).length}finally{await b.close()}}
 module.exports={shots,fits};

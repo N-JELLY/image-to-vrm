@@ -14,6 +14,24 @@ const resolve=Module._resolveFilename;Module._resolveFilename=function(q,...a){r
 const charDir=slug=>path.join(root,'characters',slug);
 const vrmOf=s=>/\.vrm$/i.test(s)?path.resolve(s):path.join(charDir(s),s+'-full.vrm');
 const character=slug=>require(path.join(charDir(slug),'full.cjs'));
+// facts(slug): the few numbers most check tools need (scale, joints, head, place of the drawings), written by every build into work/.facts/, so that no tool has to build the character again to know them (10-20 s each time).
+// They count only while the .vrm is the one of that build and every file the build read (character, drawings, builders) is untouched; otherwise, and for anything not saved (parts, F.on, …), the character is built as before.
+const factsFile=slug=>path.join(work,'.facts',slug+'.json'),sha=b=>require('node:crypto').createHash('sha1').update(b).digest('hex'),JOINTS=['shoulder','elbow','wrist','handEnd','leg','knee','ankle','toe'];
+// foremost point of the head; middle of her left eye with the depth of the skin there
+const headFront=F=>{let z=-1e9;for(const p of F.parts)if(p.name==='Head')for(const f of p.whole||p.faces)for(const c of f.c)z=Math.max(z,c.p[2]);return z};
+const eyeSpot=F=>{const H=F.H,n=v=>+v.toFixed(1),e=(F.face.eyes||[]).find(q=>q.s>0),x=n(e?(e.T[0][0]+e.T.at(-1)[0])/2:(H.cxo||0)+H.w*.5),y=n(e?(e.yt+e.yb)/2:H.chin+H.H*.36);return {x,y,z:n(F.on('Head')(x,y))}};
+// full.cjs takes them before pack() works on the parts, and hands them over with the finished file
+function factsOf(F){const light=o=>o&&Object.fromEntries(Object.entries(o).filter(([,v])=>!ArrayBuffer.isView(v))),J={};for(const n of JOINTS)try{J[n]=[F.j(n,1),F.j(n,-1)]}catch{}
+  return {cfg:{height:F.cfg.height},cx:F.cx,foot:F.foot,handRoll:F.handRoll,H:F.H,J,fingers:F.fingers,C:light(F.C),sideFit:light(F.sideFit),backFit:light(F.backFit),sideMap:F.sideMap,cvAccept:F.cvAccept,headFront:headFront(F),eyeSpot:eyeSpot(F)}}
+function saveFacts(slug,d,glb){const f=factsFile(slug),skip=/[\\/]node_modules[\\/]/,
+  read=[...Object.keys(require.cache).filter(p=>!skip.test(p)),...['concept.png','side.png','back.png'].map(n=>path.join(charDir(slug),n))].map(p=>{const s=fs.statSync(p,{throwIfNoEntry:false});return [p,s?.mtimeMs??0,s?.size??0]});
+  fs.mkdirSync(path.dirname(f),{recursive:true});const t=f+'.'+process.pid;fs.writeFileSync(t,JSON.stringify({sha:sha(glb),read,d,none:Object.keys(d).filter(k=>d[k]===undefined||d[k]===null)}));fs.renameSync(t,f)}
+function facts(slug){let q;try{q=JSON.parse(fs.readFileSync(factsFile(slug),'utf8'));if(q.sha!==sha(fs.readFileSync(vrmOf(slug)))||q.read.some(([p,m,z])=>{const s=fs.statSync(p,{throwIfNoEntry:false});return (s?.mtimeMs??0)!==m||(s?.size??0)!==z}))q=null}catch{q=null}
+  if(!q||process.env.NO_FACTS){const F=character(slug);for(const [k,f] of [['headFront',headFront],['eyeSpot',eyeSpot]])if(!(k in F))Object.defineProperty(F,k,{get:()=>f(F)});return F}
+  const {d}=q,{J}=d;delete d.J;let whole=null;const real=()=>whole??=character(slug);
+  d.j=(n,s=1)=>J[n]&&(s===1||s===-1)?[...J[n][s===1?0:1]]:real().j(n,s);
+  for(const [k,n] of [['C','concept.png'],['sideFit','side.png'],['backFit','back.png']])if(d[k]){/* the pixels are read from the drawing when somebody asks */let pic;for(const a of ['bg','D'])Object.defineProperty(d[k],a,{enumerable:a==='bg',get:()=>(pic??=require('./fkit.cjs').concept(slug,n))[a]})}
+  return new Proxy(d,{get:(o,k)=>typeof k==='symbol'||k in o?o[k]:q.none.includes(k)?undefined:real()[k]})}
 const exe=()=>{const L=[process.env.CHROME_PATH,'C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'],p=L.find(p=>p&&fs.existsSync(p));if(!p)throw Error('Chrome or Edge not found; set CHROME_PATH');return p};
 // Turns for browsers, over the whole machine: several characters can be built at once without starving each other. At most VRM_BROWSERS (default: a third of the processor threads, 3-8) are open, the next one waits for its turn.
 // A turn = folder <cache>/turns/<n> with the process number inside; that of a dead process is free again. A process that has one gets its other browsers, and those of the tools it starts, without waiting.
@@ -31,4 +49,4 @@ const SHELL=";window.noShell=g=>{const L=[];g.scene.traverse(o=>{const S=o.geome
 const DRAWN=";window.asDrawn=(v,d,only)=>{if(v._ncm){v.nodeConstraintManager=v._ncm;v._ncm=null}if(!d)return;v._ncm=v.nodeConstraintManager;v.nodeConstraintManager=undefined;const h=v.humanoid;for(const [n,q] of Object.entries(d.q))if(!only||only.test(n))h.getNormalizedBoneNode(n)?.quaternion.fromArray(q);h.getNormalizedBoneNode('hips').position.y-=d.drop;h.update();v.scene.updateMatrixWorld(true)};";
 // Bundle browser code: `source` may use T (three), GLTFLoader, VRMLoaderPlugin
 const bundle=(source,extra='',more={})=>require(dependency('esbuild')).buildSync({stdin:{contents:"import * as T from 'three';import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';import {VRMLoaderPlugin} from '@pixiv/three-vrm';"+extra+SHELL+DRAWN+source,resolveDir:CACHE},bundle:true,write:false,format:'iife',logLevel:'error',...more}).outputFiles[0].text;
-module.exports={root,work,CACHE,CV,cvPython,dependency,charDir,vrmOf,character,launch,bundle};
+module.exports={root,work,CACHE,CV,cvPython,dependency,charDir,vrmOf,character,facts,factsOf,saveFacts,launch,bundle};

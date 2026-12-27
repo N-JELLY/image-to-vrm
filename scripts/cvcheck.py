@@ -108,6 +108,17 @@ ns = M['neck']['span'] / N; NK = {}; CH = max(0, int(N / 2 - (M['chin'] - M['nec
 for z in M['NZ']:
     im = rd(f'neck_{z}'); I = ids(f'neck_{z}'); q = cv2.cvtColor((im / 255).astype(np.float32), cv2.COLOR_BGR2LAB)[..., 1:]; hue = np.degrees(np.arctan2(q[..., 1], q[..., 0])); tone = (np.abs(hue - np.median(hue[I["face"]])) < 12) & (np.hypot(q[..., 0], q[..., 1]) > 7) if I['face'].any() else I['skin']  # a white or cream cloth may share the material of the skin; the shade of the neck has its hue
     m = cv2.erode(cv2.morphologyEx(cv2.morphologyEx(u8(I['skin'] & tone), cv2.MORPH_OPEN, EL(9)), cv2.MORPH_CLOSE, EL(15)), EL(.018 * W / ns * 2)) > 0; bh = cv2.morphologyEx(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), cv2.MORPH_BLACKHAT, EL(9)); m[:CH] = False; n, c, st, _ = cv2.connectedComponentsWithStats(u8((bh > 12) & m), connectivity=8); NK[z] = [tuple(int(q) for q in st[i, :4]) for i in range(1, n) if max(st[i, 2], st[i, 3]) * ns > .033 * W]
+# ---- the normals of the bare face: calm and the same on both sides. The toon shade follows them: a rough field gives patches of shade round nose, mouth and sockets as soon as the head turns (user, himari, 27 Dec)
+def facenormals():
+    im = rd('face_0_0-normal')[..., ::-1].astype(np.float32) / 255; m = cv2.erode(u8(im.max(2) > .06), np.ones((15, 15))) > 0; n = im * 2 - 1; n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6)
+    ys, xs = np.where(m); w = xs.max() - xs.min(); b0 = ys.max(); cx = (xs.max() + xs.min()) / 2; Y = np.mgrid[:m.shape[0], :m.shape[1]][0]
+    def bl(a, k, s): return cv2.GaussianBlur(a * k[..., None], (0, 0), s) / np.maximum(cv2.GaussianBlur(k.astype(np.float32), (0, 0), s), 1e-3)[..., None]
+    def an(a, b): return np.degrees(np.arccos(np.clip((a * b).sum(2) / np.maximum(np.linalg.norm(a, axis=2) * np.linalg.norm(b, axis=2), 1e-6), -1, 1)))
+    T = np.float32([[-1, 0, 2 * cx], [0, 1, 0]]); sz = m.shape[::-1]; f = cv2.warpAffine(n, T, sz); f[..., 0] *= -1; mf = cv2.warpAffine(u8(m), T, sz) > 0; low = m & (Y > b0 - .95 * w)
+    r = float(np.percentile(an(n, bl(n, m, w * .05))[low & (Y < b0 - .03 * w)], 90)); lr = float(np.percentile(an(bl(n, m, w * .012), bl(f, mf, w * .012))[low & mf], 90))
+    acc = [a for a in M.get('accept', []) if a[0] == 'normals']  # tufts, warts or wrinkles that the drawing shows on the face count here too: accepted by the lead after a look, stays a LOOK
+    say(('LOOK' if acc else 'FAIL') if r > 10 or lr > 4.5 else 'LOOK' if r > 9 or lr > 3.5 else 'OK', ''.join(f'* accepted: {a[-1]} | ' for a in acc) + f'normals of the face: roughness {r:.1f} deg (limit 10, monaka 4.8), left against right {lr:.1f} deg (limit 4.5) - rough = patches of shade round nose and mouth when the head turns; the build smooths them by itself (F.cfg.faceN), so a FAIL means it was switched off or the form is uneven')
+facenormals()
 n = sum(map(len, NK.values())); say('LOOK' if n else 'OK', f'thin lines on the bare neck: {n}' + (' (from ' + ', '.join(f'{z} deg' for z in NK if NK[z]) + '; not drawn there? then the cross-section is hollow: fix the form, not the line)' if n else ''))
 # ---- 6 edge between dark and light cloth at the collar: steps show as inward corners. The front view holds the designed ones
 CO = {}

@@ -3,7 +3,7 @@
 // Plays a VRM animation (.vrma) on the avatar, springs running, and prints frames as one labelled sheet.
 // A dance finds weight faults that the fixed poses never reach: twisted arms, crossed legs, bent hips.
 // x and z follow the hips. --worst k: also lists the k places whose triangles stretch most, with time, place in the drawing and the bones that pull there.
-const fs=require('node:fs'),path=require('node:path');const {work,vrmOf,character,launch,bundle}=require('./lib.cjs');
+const fs=require('node:fs'),path=require('node:path');const {work,vrmOf,facts,launch,bundle}=require('./lib.cjs');
 async function run(b64,a64,views,m){
   const buf=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer,L=new GLTFLoader();L.register(p=>new VRMLoaderPlugin(p));
   const g=await L.parseAsync(buf(b64),''),v=g.userData.vrm,h=v.humanoid,S=new T.Scene();S.background=new T.Color(0xe4e6e8);S.add(g.scene);g.scene.traverse(o=>o.frustumCulled=false);
@@ -29,6 +29,6 @@ async function run(b64,a64,views,m){
     got.push({c:c.map(Math.round),mm:Math.round(e.best[f]),t:+e.when[f].toFixed(2),mesh:e.o.name,w:Object.entries(w).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([n,z])=>n+' '+z.toFixed(2)).join(', ')});if(got.length>=m.worst)break}
   return {png:cv.toDataURL().split(',')[1],dur,got}}
 (async()=>{const a=process.argv.slice(2),o={n:16,cols:0,size:420};let out=path.join(work,'anim.png'),vrm=null;for(let i=0;i<a.length;){const k=a[i];if(k==='--clay'){o.clay=1;a.splice(i,1)}else if(/^--(out|vrm|n|cols|times|worst|size)$/.test(k)){const z=a[i+1];if(k==='--out')out=z;else if(k==='--vrm')vrm=z;else if(k==='--times')o.times=z.split(',').map(Number).sort((p,q)=>p-q);else o[k.slice(2)]=+z;a.splice(i,2)}else i++}
-  const [slug,mo,...q]=a;if(!mo){console.error('usage: node anim.cjs slug motion.vrma [views]');process.exit(2)}const F=character(slug),views=q.length?q.map(s=>s.split(',').map(Number)):[[0,3,0,F.H.top*.5,0,F.H.top*1.25]];
+  const [slug,mo,...q]=a;if(!mo){console.error('usage: node anim.cjs slug motion.vrma [views]');process.exit(2)}const F=facts(slug),views=q.length?q.map(s=>s.split(',').map(Number)):[[0,3,0,F.H.top*.5,0,F.H.top*1.25]];
   const b=await launch();try{const p=await b.newPage();await p.route(/^https?:/,r=>r.abort());p.on('pageerror',e=>console.error(e.message));await p.addScriptTag({content:bundle('window.run='+run)});
     const R=await p.evaluate(z=>window.run(...z),[fs.readFileSync(vrm||vrmOf(slug)).toString('base64'),fs.readFileSync(mo).toString('base64'),views,{...o,scale:F.cfg.height/F.H.top}]);fs.writeFileSync(out,Buffer.from(R.png,'base64'));console.log('ok',out,'length',R.dur.toFixed(2)+'s');for(const g of R.got)console.log(String(g.mm).padStart(4)+' mm  t='+g.t+'  at '+g.c.join(',')+'  '+g.mesh+'  '+g.w)}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
